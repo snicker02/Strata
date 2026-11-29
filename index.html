@@ -150,6 +150,11 @@
   .stopedit .del{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);
     color:var(--danger);cursor:pointer;padding:5px 9px;font-size:11px}
   .stopedit .del:hover{border-color:var(--danger)}
+  .irisrow{display:flex;gap:6px;margin-top:8px}
+  .irisrow .btn{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);
+    color:var(--text);cursor:pointer;padding:6px 8px;font-size:11px}
+  .irisrow .btn:hover{border-color:var(--accent)}
+  .irisrow .btn:disabled{opacity:.5}
   .stopedit .del:disabled{opacity:.35;cursor:default;border-color:var(--line)}
   .hint{color:var(--dim2);font-size:10.5px;margin-top:7px;line-height:1.5}
 
@@ -275,6 +280,7 @@
 </div>
 
 <script src="https://snicker02.github.io/shared/bridge.js"></script>
+<script src="https://snicker02.github.io/shared/gradients.js"></script>
 <script>
 /* ================= ENGINE (shared, validated GLSL ES 1.00) ================= */
 </script>
@@ -1014,10 +1020,16 @@ function sampleGradient(stops, t){
   }
   return last;
 }
+function irisBytes(b64){
+  if(!b64) return null;
+  try{ var s=atob(b64); if(s.length!==768) return null; var o=new Uint8Array(768); for(var i=0;i<768;i++) o[i]=s.charCodeAt(i); return o; }catch(e){ return null; }
+}
 function uploadGradients(){
   var n=Math.max(state.layers.length,1), W=256;
   var data=new Uint8Array(W*n*4);
   for(var i=0;i<state.layers.length;i++){
+    var ib=irisBytes(state.layers[i].iris);
+    if(ib){ for(var k=0;k<W;k++){ var q=(i*W+k)*4; data[q]=ib[k*3]; data[q+1]=ib[k*3+1]; data[q+2]=ib[k*3+2]; data[q+3]=255; } continue; }
     var stops=state.layers[i].gradient.slice().sort(function(a,b){return a.t-b.t;});
     for(var x=0;x<W;x++){
       var c=sampleGradient(stops, x/(W-1)), o=(i*W+x)*4;
@@ -1169,7 +1181,9 @@ function makeLayer(o){
     levLow:o.levLow!=null?o.levLow:0, levHigh:o.levHigh!=null?o.levHigh:1.0,
     gradRep:o.gradRep!=null?o.gradRep:1.0, gradPhase:o.gradPhase!=null?o.gradPhase:0,
     opacity:o.opacity!=null?o.opacity:1.0, blend:o.blend!=null?o.blend:0,
-    gradient:o.gradient?o.gradient.map(function(s){return{t:s.t,r:s.r,g:s.g,b:s.b,a:s.a!=null?s.a:1};}):defaultGradient()
+    gradient:o.gradient?o.gradient.map(function(s){return{t:s.t,r:s.r,g:s.g,b:s.b,a:s.a!=null?s.a:1};}):defaultGradient(),
+    // a gradient from the shared Iris library: its exact 256 colours (base64 RGB); the stops are a reduced copy for editing
+    iris:o.iris||'', irisName:o.irisName||''
   };
   return L;
 }
@@ -1394,6 +1408,7 @@ function renderInspector(){
       '<button class="del" id="s_del">delete</button>'+
     '</div>'+
     '<div class="hint">Click the bar to add a stop · drag a marker to move it · delete removes the selected stop.</div>'+
+    '<div class="irisrow" id="irisrow"></div><div class="hint" id="irisname"></div>'+
     '<div class="row2" style="margin-top:9px">'+sliderRaw('gradRep','Repeat',L.gradRep,1,8,0.05)+
       sliderRaw('gradPhase','Phase',L.gradPhase,0,1,0.01)+'</div>'+
     '</div>');
@@ -1408,6 +1423,7 @@ function renderInspector(){
 
   insp.innerHTML=h.join('');
   wireInspector();
+  wireIris();
   renderGradient();
 }
 function slider(key,label,v,min,max,step){ return '<div class="ctrl">'+sliderInner(key,label,v,min,max,step)+'</div>'; }
@@ -1464,6 +1480,9 @@ function renderGradient(){
   if(selStop>=stops.length) selStop=0;
   var sorted=stops.slice().sort(function(a,b){return a.t-b.t;});
   var css=sorted.map(function(s){return 'rgba('+(s.r|0)+','+(s.g|0)+','+(s.b|0)+','+s.a+') '+(s.t*100).toFixed(1)+'%';}).join(',');
+  var ib=irisBytes(L.iris);
+  if(ib){ var parts=[]; for(var k=0;k<=64;k++){ var j=Math.round(k*255/64)*3; parts.push('rgb('+ib[j]+','+ib[j+1]+','+ib[j+2]+') '+(k/64*100).toFixed(2)+'%'); } css=parts.join(','); }
+  var irn=document.getElementById('irisname'); if(irn) irn.textContent=ib?('Iris · '+(L.irisName||'gradient')+' (exact colours; editing a stop switches back to stops)'):'';
   document.getElementById('gradfill').style.background='linear-gradient(90deg,'+css+')';
   var stopsEl=document.getElementById('stops');
   stopsEl.innerHTML='';
@@ -1482,7 +1501,36 @@ function renderGradient(){
   sa.oninput=function(){ cur.a=parseFloat(this.value); sav.textContent=cur.a.toFixed(2); refreshGrad(); };
   sd.onclick=function(){ if(stops.length<=2)return; stops.splice(selStop,1); selStop=0; refreshGrad(); renderGradient(); };
 }
-function refreshGrad(){ invalidate({grad:true}); renderGradient(); }
+function refreshGrad(){ if(selected && selected.iris){ selected.iris=''; selected.irisName=''; } invalidate({grad:true}); renderGradient(); }
+// Iris: pick / roll a gradient from the shared snicker02 library for this layer, or save this layer's gradient into it
+function wireIris(){
+  var SG=window.SnickerGradients, box=document.getElementById('irisrow');
+  if(!box) return;
+  if(!SG||!SG.buttons){ box.hidden=true; return; }
+  var L=selected;
+  var bs=SG.buttons({
+    className:'btn', title:'Gradient for layer “'+L.name+'”',
+    onPick:function(rec){
+      var rgb=SG.rgb(rec), bytes=new Uint8Array(768);
+      rgb.forEach(function(c,i){ bytes[i*3]=c[0]; bytes[i*3+1]=c[1]; bytes[i*3+2]=c[2]; });
+      var bin=''; for(var i=0;i<768;i++) bin+=String.fromCharCode(bytes[i]);
+      L.gradient=SG.stops(rec,16).map(function(s){ var c=hexToRgb(s.c); return {t:s.t,r:c.r,g:c.g,b:c.b,a:1}; });
+      L.iris=btoa(bin); L.irisName=rec.name; selStop=0;
+      invalidate({grad:true}); renderGradient();
+    },
+    onError:function(e){ var n=document.getElementById('irisname'); if(n) n.textContent=e.message; }
+  });
+  var save=document.createElement('button'); save.type='button'; save.className='btn'; save.textContent='Save to Iris';
+  save.title='Put this layer’s gradient in your shared Iris gradient library';
+  save.addEventListener('click',function(){
+    var ib=irisBytes(L.iris), cols=[];
+    var sorted=L.gradient.slice().sort(function(a,b){return a.t-b.t;});
+    for(var k=0;k<256;k++){ if(ib) cols.push([ib[k*3],ib[k*3+1],ib[k*3+2]]); else { var c=sampleGradient(sorted,k/255); cols.push([Math.round(c.r),Math.round(c.g),Math.round(c.b)]); } }
+    try{ SG.saveLut('Strata · '+(L.irisName||L.name), cols, ['strata']); save.textContent='Saved ✓'; }catch(e){ save.textContent='Save failed'; }
+    setTimeout(function(){ save.textContent='Save to Iris'; },1800);
+  });
+  box.appendChild(bs[0]); box.appendChild(bs[1]); box.appendChild(save);
+}
 var gradbarClickArmed=true;
 function initGradBarClick(){
   var bar=document.getElementById('gradbar');
