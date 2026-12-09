@@ -2,283 +2,103 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Strata — procedural texture lab</title>
+<link rel="stylesheet" href="https://snicker02.github.io/snicker-kit.css">
+<script src="https://snicker02.github.io/snicker-kit.js"></script>
 <style>
-  :root{
-    --bg:#14171c; --panel:#1b1f26; --panel2:#21262f; --line:#2c333d;
-    --text:#d6dbe2; --dim:#7d8794; --dim2:#565f6b;
-    --accent:#3fb9a8; --accent-dim:#265f57; --danger:#c96a5a;
-    --mono:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace;
-    --ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-    --r:4px;
-  }
-  *{box-sizing:border-box}
-  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
-    font-family:var(--ui);font-size:13px;overflow:hidden}
-  button,input,select{font-family:inherit;font-size:inherit;color:inherit}
-  ::-webkit-scrollbar{width:9px;height:9px}
-  ::-webkit-scrollbar-thumb{background:#333a45;border-radius:6px}
-  ::-webkit-scrollbar-track{background:transparent}
-
-  #app{display:grid;grid-template-rows:auto 1fr;height:100%}
-
-  /* ---- top bar ---- */
-  header{display:flex;align-items:center;gap:14px;padding:9px 14px;
-    background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
-  .brand{display:flex;align-items:baseline;gap:9px;margin-right:4px}
-  .brand b{font-weight:650;letter-spacing:.12em;text-transform:uppercase;font-size:13px}
-  .brand span{font-family:var(--mono);color:var(--dim2);font-size:10.5px;letter-spacing:.04em}
-  .spacer{flex:1}
-  .grp{display:flex;align-items:center;gap:6px}
-  .grp label{color:var(--dim);font-size:11px}
-  header select,header .btn{background:var(--panel2);border:1px solid var(--line);
-    border-radius:var(--r);padding:5px 9px;cursor:pointer;font-family:var(--mono);font-size:11.5px}
-  header .btn:hover{border-color:var(--dim2)}
-  .btn.primary{background:var(--accent-dim);border-color:var(--accent);color:#dffaf5}
-  .btn.primary:hover{background:#2e7469}
-  .toggle{display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none;
-    font-size:11px;color:var(--dim)}
-  .toggle input{accent-color:var(--accent)}
-
-  /* ---- workspace ---- */
-  main{display:grid;grid-template-columns:270px 1fr 296px;min-height:0}
-  .col{min-height:0;overflow-y:auto;background:var(--panel)}
-  .col.left{border-right:1px solid var(--line)}
-  .col.right{border-left:1px solid var(--line)}
-  .stage{background:
-      linear-gradient(45deg,#0e1013 25%,transparent 25%,transparent 75%,#0e1013 75%),
+  /* Strata's own pieces; layout, panels, fields and the top bar come from snicker-kit */
+  .strata-stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden;
+    background:linear-gradient(45deg,#0e1013 25%,transparent 25%,transparent 75%,#0e1013 75%),
       linear-gradient(45deg,#0e1013 25%,#101317 25%,#101317 75%,#0e1013 75%);
-    background-size:24px 24px;background-position:0 0,12px 12px;
-    display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
-  #view{max-width:100%;max-height:100%;image-rendering:auto;
-    box-shadow:0 0 0 1px var(--line),0 18px 60px rgba(0,0,0,.55)}
-  .stage.tiled #view{background-image:none}
-  .stagenote{position:absolute;left:12px;bottom:10px;font-family:var(--mono);
-    font-size:10.5px;color:var(--dim2);letter-spacing:.03em;pointer-events:none}
-
-  /* ---- section headers ---- */
-  .shead{display:flex;align-items:center;justify-content:space-between;
-    padding:11px 13px 7px;position:sticky;top:0;background:var(--panel);z-index:2}
-  .shead h2{margin:0;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;
-    color:var(--dim);font-weight:600}
-  .addwrap{position:relative}
-  .add{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);
-    color:var(--accent);cursor:pointer;padding:3px 9px;font-family:var(--mono);font-size:15px;line-height:1}
-  .add:hover{border-color:var(--accent)}
-  .menu{position:absolute;right:0;top:26px;background:var(--panel2);border:1px solid var(--line);
-    border-radius:6px;padding:5px;z-index:20;min-width:160px;box-shadow:0 12px 30px rgba(0,0,0,.5);display:none}
-  .menu.open{display:block}
-  .menu button{display:block;width:100%;text-align:left;background:none;border:0;
-    padding:7px 9px;border-radius:var(--r);cursor:pointer;color:var(--text);font-size:12px}
-  .menu button:hover{background:var(--accent-dim)}
-  .menu .mono{font-family:var(--mono);color:var(--dim2);font-size:10px;float:right}
-
-  /* ---- layer rows (strata) ---- */
-  #layers{padding:0 9px 16px;display:flex;flex-direction:column;gap:0}
-  .layer{display:grid;grid-template-columns:44px 1fr auto;gap:9px;align-items:center;
-    padding:8px;border:1px solid transparent;border-left:2px solid var(--line);
-    background:var(--panel2);cursor:pointer;position:relative}
-  .layer + .layer{margin-top:-1px}
-  .layer:hover{background:#252b34}
-  .layer.sel{border-color:var(--accent);border-left-width:2px;background:#232a33;z-index:1}
+    background-size:24px 24px;background-position:0 0,12px 12px}
+  #view{max-width:100%;max-height:100%;box-shadow:0 0 0 1px #2c333d,0 18px 60px rgba(0,0,0,.55)}
+  .stagenote{position:absolute;right:12px;top:10px;font:10.5px ui-monospace,Menlo,Consolas,monospace;color:#7d8794;pointer-events:none}
+  .strata-tools{display:flex;gap:4px}
+  .strata-tools button{flex:1}
+  /* layer stack */
+  #layers{display:flex;flex-direction:column;gap:3px}
+  .layer{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:9px;align-items:center;padding:6px;border-radius:7px;
+    background:#212228;cursor:pointer;position:relative;border:1px solid transparent}
+  .layer:hover{background:#2a2c33}
+  .layer.sel{border-color:#e8a33d;background:#26272e}
   .layer.off{opacity:.5}
-  .layer canvas{width:44px;height:44px;border-radius:3px;background:#0e1013;display:block}
+  .layer canvas{width:44px;height:44px;border-radius:4px;background:#0e1013;display:block}
   .lmeta{min-width:0}
-  .lname{font-size:12.5px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .lsub{font-family:var(--mono);font-size:10px;color:var(--dim2);margin-top:2px;
-    display:flex;gap:7px;letter-spacing:.02em}
-  .lsub .op{color:var(--accent)}
-  .lbtns{display:flex;flex-direction:column;gap:3px}
-  .lbtns button{background:none;border:0;color:var(--dim2);cursor:pointer;padding:1px 4px;
-    border-radius:3px;font-family:var(--mono);font-size:12px;line-height:1.1}
-  .lbtns button:hover{color:var(--text);background:#2f3742}
-  .eye{position:absolute;top:8px;left:8px;width:44px;height:44px;border-radius:3px;border:0;
-    background:rgba(14,16,19,.0);cursor:pointer;color:#fff;opacity:0;transition:opacity .12s}
+  .lname{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lsub{font:10.5px ui-monospace,Menlo,Consolas,monospace;color:#8a8c96;margin-top:2px;display:flex;gap:7px}
+  .lsub .op{color:#e8a33d}
+  .sk-legacy .lbtns{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+  .sk-legacy .lbtns button{min-height:20px!important;width:22px;padding:0!important;font-size:11px!important;background:transparent!important;color:#8a8c96!important}
+  .sk-legacy .lbtns button:hover{background:#2d2f36!important;color:#e4e5ea!important}
+  .sk-legacy .eye{position:absolute;top:6px;left:6px;width:44px;height:44px;min-height:0!important;padding:0!important;border-radius:4px;background:transparent!important;opacity:0;transition:opacity .12s}
   .layer:hover .eye,.layer.off .eye{opacity:1}
-  .eye span{background:rgba(10,12,15,.72);border-radius:3px;padding:1px 5px;font-size:10px;font-family:var(--mono)}
-  .empty{padding:26px 16px;text-align:center;color:var(--dim2);font-size:12px;line-height:1.6}
-
-  /* ---- inspector ---- */
-  .insp{padding:4px 13px 40px}
-  .insp .namefield{width:100%;background:var(--panel2);border:1px solid var(--line);
-    border-radius:var(--r);padding:8px 10px;font-weight:600;font-size:14px;margin:8px 0 0}
-  .insp .namefield:focus{outline:1px solid var(--accent-dim)}
-  .insp .typepick{margin-top:9px;margin-bottom:2px}
-  .group{border-top:1px solid var(--line);padding:11px 0 3px;margin-top:8px}
-  .group h3{margin:0 0 8px;font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--dim2)}
-  .ctrl{margin-bottom:11px}
-  .ctrl .top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}
-  .insp .lab{color:var(--dim);font-size:11.5px}
-  .insp .val{font-family:var(--mono);font-size:11px;color:var(--accent);
-    background:none;border:0;text-align:right;width:74px;padding:0}
-  .insp .val:focus{outline:1px solid var(--accent-dim);border-radius:3px}
-  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:3px;
-    background:var(--line);border-radius:3px;outline:none;margin:5px 0}
-  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;
-    border-radius:50%;background:var(--text);cursor:pointer;border:2px solid var(--panel)}
-  input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;
-    background:var(--text);cursor:pointer;border:2px solid var(--panel)}
-  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  .seg{display:flex;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
-  .seg button{flex:1;background:var(--panel2);border:0;border-left:1px solid var(--line);
-    padding:5px;cursor:pointer;font-family:var(--mono);font-size:10.5px;color:var(--dim)}
-  .seg button:first-child{border-left:0}
-  .seg button.on{background:var(--accent-dim);color:#dffaf5}
-  select.full{width:100%;background:var(--panel2);border:1px solid var(--line);
-    border-radius:var(--r);padding:6px 8px;font-family:var(--mono);font-size:11px}
-  .chk{display:inline-flex;gap:7px;align-items:center;cursor:pointer;color:var(--dim);font-size:11.5px}
-  .chk input{accent-color:var(--accent)}
-  .disabled{opacity:.4;pointer-events:none}
-
-  /* ---- gradient editor ---- */
-  .gradbar{position:relative;height:30px;border-radius:var(--r);cursor:copy;
-    border:1px solid var(--line);
-    background-image:
-      linear-gradient(45deg,#2a2f38 25%,transparent 25%,transparent 75%,#2a2f38 75%),
+  .eye span{background:rgba(10,12,15,.75);border-radius:3px;padding:1px 5px;font:10px ui-monospace,monospace;color:#fff}
+  .empty{padding:18px 8px;text-align:center;color:#8a8c96;line-height:1.6}
+  /* inspector */
+  .insp .namefield{width:100%;font-weight:600;font-size:13.5px!important}
+  .insp .group{border-top:1px solid #2d2f36;padding-top:4px;margin-top:4px}
+  .ctrl .top{display:flex;justify-content:space-between;align-items:baseline;margin:2px 0 3px}
+  .ctrl .lab{color:#8a8c96}
+  .seg{display:flex;gap:2px;background:#212228;border-radius:5px;padding:2px}
+  .sk-legacy .seg button{flex:1;min-height:22px;background:transparent;padding:0 4px}
+  .sk-legacy .seg button.on{background:#e8a33d;color:#1a1206}
+  .hint{color:#5a5c66;font-size:10.5px;line-height:1.45;margin:2px 0}
+  /* gradient editor */
+  .gradbar{position:relative;height:26px;border-radius:5px;cursor:copy;border:1px solid #2d2f36;
+    background-image:linear-gradient(45deg,#2a2f38 25%,transparent 25%,transparent 75%,#2a2f38 75%),
       linear-gradient(45deg,#2a2f38 25%,#1a1e25 25%,#1a1e25 75%,#2a2f38 75%);
     background-size:12px 12px;background-position:0 0,6px 6px}
-  .gradbar .fill{position:absolute;inset:0;border-radius:3px}
-  .stops{position:relative;height:16px;margin-top:2px}
-  .stop{position:absolute;top:0;width:12px;height:12px;transform:translateX(-50%) rotate(45deg);
-    background:#fff;border:1px solid #0a0c0f;border-radius:2px;cursor:grab;box-shadow:0 1px 3px rgba(0,0,0,.5)}
-  .stop.sel{outline:2px solid var(--accent);outline-offset:1px;z-index:3}
-  .stopedit{display:flex;gap:9px;align-items:center;margin-top:9px}
-  .stopedit input[type=color]{width:34px;height:26px;padding:0;border:1px solid var(--line);
-    border-radius:var(--r);background:none;cursor:pointer}
-  .stopedit .aslide{flex:1}
-  .stopedit .del{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);
-    color:var(--danger);cursor:pointer;padding:5px 9px;font-size:11px}
-  .stopedit .del:hover{border-color:var(--danger)}
-  .irisrow{display:flex;gap:6px;margin-top:8px}
-  .irisrow .btn{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);
-    color:var(--text);cursor:pointer;padding:6px 8px;font-size:11px}
-  .irisrow .btn:hover{border-color:var(--accent)}
-  .irisrow .btn:disabled{opacity:.5}
-  .stopedit .del:disabled{opacity:.35;cursor:default;border-color:var(--line)}
-  .hint{color:var(--dim2);font-size:10.5px;margin-top:7px;line-height:1.5}
-
-  .noselect{user-select:none}
-  @media (max-width:900px){
-    main{grid-template-columns:1fr;grid-template-rows:auto 46vh auto}
-    .col.left{border-right:0;border-bottom:1px solid var(--line)}
-    .col.right{border-left:0;border-top:1px solid var(--line)}
-    .col{max-height:46vh}
-  }
-  /* ---- phone tab layout (body.tabbed, set by phoneTabs() below) ----
-     The texture is docked on top (left in landscape); Layers, Layer and Texture
-     (the header controls) are tabs under it and only the open tab scrolls. */
-  #tabbar,#hdrPane{display:none}
-  body.tabbed #app{height:100vh;height:100dvh}
-  body.tabbed header{padding:8px 12px}
-  body.tabbed main{grid-template-columns:minmax(0,1fr);grid-template-rows:46% auto minmax(0,1fr)}
-  body.tabbed .stage{grid-row:1;grid-column:1}
-  body.tabbed #tabbar{grid-row:2;grid-column:1;display:flex;gap:6px;overflow-x:auto;padding:8px 10px;
-    background:var(--panel);border-top:1px solid var(--line);border-bottom:1px solid var(--line);scrollbar-width:none}
-  body.tabbed #tabbar::-webkit-scrollbar{display:none}
-  #tabbar .tab{flex:none;white-space:nowrap;min-height:34px;padding:0 14px;border-radius:999px;cursor:pointer;
-    background:var(--panel2);border:1px solid var(--line);color:var(--dim);font:inherit;font-size:12px}
-  #tabbar .tab.sel{background:var(--accent);border-color:var(--accent);color:#06140f;font-weight:600}
-  body.tabbed .col.left,body.tabbed .col.right,body.tabbed #hdrPane{grid-row:3;grid-column:1;max-height:none;border:0;display:none;
-    overflow-y:auto;padding-bottom:env(safe-area-inset-bottom)}
-  body.tabbed main[data-tab="layers"] .col.left,body.tabbed main[data-tab="layer"] .col.right{display:block}
-  body.tabbed main[data-tab="texture"] #hdrPane{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:14px 14px 24px;background:var(--panel)}
-  body.tabbed #hdrPane .grp{flex-wrap:wrap}
-  @media (max-height:500px) and (orientation:landscape){
-    body.tabbed main{grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:auto minmax(0,1fr)}
-    body.tabbed .stage{grid-row:1 / 3}
-    body.tabbed #tabbar{grid-column:2;grid-row:1;border-top:0;border-left:1px solid var(--line)}
-    body.tabbed .col.left,body.tabbed .col.right,body.tabbed #hdrPane{grid-column:2;grid-row:2;border-left:1px solid var(--line)}
-    body.tabbed header{padding:5px 12px}
-  }
-  @media (pointer:coarse){
-    input[type=range]{height:28px}
-    select,.btn{min-height:34px}
-    .toggle input{width:18px;height:18px}
-  }
+  .gradbar .fill{position:absolute;inset:0;border-radius:4px}
+  .stops{position:relative;height:15px;margin-top:2px}
+  .stop{position:absolute;top:0;width:11px;height:11px;transform:translateX(-50%) rotate(45deg);
+    border:1px solid #0a0c0f;border-radius:2px;cursor:grab;box-shadow:0 1px 3px rgba(0,0,0,.5)}
+  .stop.sel{outline:2px solid #e8a33d;outline-offset:1px;z-index:3}
+  #s_alphaval{display:none}
+  .sk-legacy .stopedit .del{color:#e07a6a}
+  .irisrow{display:flex;gap:4px}
+  .irisrow > *{flex:1}
 </style>
-  <meta name="application-name" content="Strata">
+<meta name="application-name" content="Strata">
 <script src="snicker-ui.js?v=1.0.1"></script>
 <!-- GoatCounter analytics (privacy-friendly, no cookies) -->
-  <script data-goatcounter="https://snicker02.goatcounter.com/count"
-          async src="//gc.zgo.at/count.js"></script>
+<script data-goatcounter="https://snicker02.goatcounter.com/count"
+        async src="//gc.zgo.at/count.js"></script>
 </head>
 <body>
-<div id="app">
-  <header>
-    <div class="brand"><b>Strata</b><span>procedural texture lab</span></div>
-    <div class="grp">
-      <label>Preset</label>
-      <select id="preset"><option value="">—</option></select>
-    </div>
-    <label class="toggle"><input type="checkbox" id="seamless" checked> seamless tile</label>
-    <label class="toggle"><input type="checkbox" id="tilepreview"> show 2×2</label>
-    <label class="toggle" title="Background behind all layers">bg
-      <input type="color" id="bgcol" value="#0a0b0e"
-        style="width:26px;height:20px;padding:0;border:1px solid var(--line);background:none;border-radius:3px;cursor:pointer;vertical-align:middle"></label>
-    <label class="toggle"><input type="checkbox" id="bgtrans"> transparent</label>
-    <div class="spacer"></div>
-    <div class="grp">
-      <button class="btn" id="rndLayer" title="Randomize selected layer">rand layer</button>
-      <button class="btn" id="rndAll" title="Randomize whole stack">rand all</button>
-    </div>
-    <div class="grp">
-      <button class="btn" id="save">save .json</button>
-      <button class="btn" id="load">load</button>
-      <input type="file" id="loadFile" accept="application/json" hidden>
-    </div>
-    <div class="grp">
-      <label>Map</label>
-      <select id="mapMode">
-        <option value="0">Color</option>
-        <option value="1">Height</option>
-        <option value="2">Normal</option>
-        <option value="3">Roughness</option>
-        <option value="4">Ambient occl.</option>
-      </select>
-    </div>
-    <div class="grp" id="normGrp" style="display:none">
-      <label>Strength</label>
-      <input type="range" id="normStr" min="0.2" max="8" step="0.1" value="2" style="width:78px">
-    </div>
-    <div class="grp" id="roughGrp" style="display:none">
-      <label class="toggle"><input type="checkbox" id="roughInv"> invert</label>
-    </div>
-    <div class="grp">
-      <label>Export</label>
-      <select id="expRes">
-        <option value="512">512</option>
-        <option value="1024" selected>1024</option>
-        <option value="2048">2048</option>
-        <option value="4096">4096</option>
-      </select>
-      <button class="btn primary" id="export">Export PNG</button>
-      <button class="btn" id="shelfBtn" title="Shared image shelf: send this texture to another snicker02 app">⇄ Shelf</button>
-      <button class="btn" id="exportSet" title="Export color, height, normal, roughness, and AO as separate PNGs">Export set</button>
-    </div>
-  </header>
+<!-- the view (the kit docks it) -->
+<div class="strata-stage" id="strataStage">
+  <canvas id="view"></canvas>
+  <div class="stagenote" id="stagenote"></div>
+</div>
 
-  <main>
-    <div class="col left">
-      <div class="shead">
-        <h2>Layers</h2>
-        <div class="addwrap">
-          <button class="add" id="addBtn" title="Add layer">+</button>
-          <div class="menu" id="addMenu"></div>
-        </div>
-      </div>
-      <div id="layers"></div>
-    </div>
+<!-- panel sections: the kit turns them into palettes (desktop) or tabs (phone) -->
+<div id="secLayers">
+  <div class="strata-tools"><button type="button" id="addBtn" title="Add a layer">+ Add layer</button></div>
+  <div id="layers"></div>
+</div>
 
-    <div class="stage" id="stage">
-      <canvas id="view"></canvas>
-      <div class="stagenote" id="stagenote"></div>
-    </div>
+<div id="secLayer">
+  <div class="strata-tools"><button type="button" id="rndLayer" title="Randomize the selected layer">Randomize layer</button></div>
+  <div class="insp" id="insp"></div>
+</div>
 
-    <div class="col right">
-      <div class="insp" id="insp"></div>
-    </div>
-  </main>
+<div id="secTexture">
+  <label><input type="checkbox" id="seamless" checked> Seamless tile</label>
+  <label><input type="checkbox" id="tilepreview"> Show 2×2</label>
+  <div class="row"><label>Background</label><input type="color" id="bgcol" value="#0a0b0e"></div>
+  <label><input type="checkbox" id="bgtrans"> Transparent</label>
+  <div class="row" data-wide><label>Map</label>
+    <select id="mapMode">
+      <option value="0">Color</option>
+      <option value="1">Height</option>
+      <option value="2">Normal</option>
+      <option value="3">Roughness</option>
+      <option value="4">Ambient occlusion</option>
+    </select>
+  </div>
+  <div class="row" id="normGrp" style="display:none"><label>Normal strength</label><input type="range" id="normStr" min="0.2" max="8" step="0.1" value="2"><span class="val" id="normStrV">2.0</span></div>
+  <div class="row" id="roughGrp" style="display:none"><label><input type="checkbox" id="roughInv"> Invert roughness</label></div>
 </div>
 
 <script src="https://snicker02.github.io/shared/bridge.js"></script>
@@ -962,6 +782,7 @@
 /* ============================ APPLICATION ============================ */
 (function(){
 'use strict';
+var VERSION='2.0.0';
 var E = window.ENGINE;
 
 /* ---- WebGL bootstrap ---- */
@@ -1106,15 +927,18 @@ function drawTo(w,h,soloIndex){
 
 /* ---- render scheduling ---- */
 var programDirty=true, gradDirty=true, frameReq=0, thumbTimer=0;
+var commitT=0, restoring=false;
+function commitLater(){ if(restoring||!kit) return; clearTimeout(commitT); commitT=setTimeout(function(){ kit.commit(); },450); }
 function invalidate(opts){
   opts=opts||{};
+  commitLater();
   if(opts.program) programDirty=true;
   if(opts.grad) gradDirty=true;
   if(!frameReq) frameReq=requestAnimationFrame(render);
   scheduleThumbs();
 }
 function sizePreview(){
-  var stage=document.getElementById('stage');
+  var stage=document.getElementById('strataStage');
   var s=Math.min(stage.clientWidth, stage.clientHeight)-28;
   s=Math.max(64,s);
   var dpr=Math.min(window.devicePixelRatio||1, 2);
@@ -1259,6 +1083,29 @@ Object.keys(PRESETS).forEach(function(k){
   PRESETS[k].layers=PRESETS[k].layers.filter(function(l){return l&&l.gradient;});
 });
 
+/* ======================= KIT (shared desktop controls, snicker-kit.js) ======================= */
+var shelfApi=null;
+var kit=window.SnickerKit.create({
+  app:'Strata', version:VERSION,
+  viewer:document.getElementById('strataStage'),
+  sections:[
+    {id:'layers', title:'Layers', icon:'tidy', el:document.getElementById('secLayers')},
+    {id:'layer', title:'Layer', icon:'shape', el:document.getElementById('secLayer')},
+    {id:'texture', title:'Texture', icon:'render', el:document.getElementById('secTexture')}
+  ],
+  state:{ get:getDoc, set:setDoc },
+  presets:Object.keys(PRESETS).map(function(n){ return {name:n, run:function(){ loadPreset(n); }}; }),
+  presetIn:function(j){ return j.values || {__app:j}; },
+  actions:{
+    random:function(){ randomizeAll(); },
+    shelf:window.SnickerShelf ? function(){ if(shelfApi) shelfApi.toggle(); } : null
+  },
+  export:{ square:[512,1024,2048,4096], formats:['png'],
+    run:function(o){ exportPNG(o.size); },
+    extra:[{label:'Export set: color, height, normal, roughness, AO', run:function(o){ exportSet(o.size); }}] },
+  about:'Layer-based procedural texture lab. Each layer is a generator shaped, colored by its gradient and blended onto the ones below. Seamless tiles, and height / normal / roughness / AO maps.'
+});
+
 /* ======================= UI: LAYER STACK ======================= */
 var layersEl=document.getElementById('layers');
 function renderLayers(){
@@ -1320,16 +1167,12 @@ function swap(i,j){
 }
 function selectLayer(L){ selected=L; selStop=0; renderLayers(); renderInspector(); }
 
-/* ---- add menu ---- */
-var addMenu=document.getElementById('addMenu');
-Object.keys(E.GENERATORS).forEach(function(t){
-  var b=document.createElement('button');
-  b.innerHTML=E.GENERATORS[t].label+'<span class="mono">'+t+'</span>';
-  b.onclick=function(){ addLayer(t); addMenu.classList.remove('open'); };
-  addMenu.appendChild(b);
-});
-document.getElementById('addBtn').onclick=function(e){ e.stopPropagation(); addMenu.classList.toggle('open'); };
-document.addEventListener('click',function(){ addMenu.classList.remove('open'); });
+/* ---- add menu (kit menu) ---- */
+document.getElementById('addBtn').onclick=function(){
+  kit.menu(this,[{head:'Add a layer'}].concat(Object.keys(E.GENERATORS).map(function(t){
+    return {label:E.GENERATORS[t].label, run:function(){ addLayer(t); }};
+  })));
+};
 function addLayer(type){
   var L=makeLayer({type:type});
   state.layers.push(L); selected=L; selStop=0;
@@ -1404,8 +1247,8 @@ function renderInspector(){
     '<div class="gradbar" id="gradbar"><div class="fill" id="gradfill"></div></div>'+
     '<div class="stops" id="stops"></div>'+
     '<div class="stopedit">'+
-      '<input type="color" id="s_col">'+
-      '<input type="range" class="aslide" id="s_alpha" min="0" max="1" step="0.01">'+
+      '<input type="color" id="s_col" data-label="Stop color">'+
+      '<input type="range" class="aslide" id="s_alpha" min="0" max="1" step="0.01" data-label="Stop alpha">'+
       '<span class="val" id="s_alphaval" style="width:34px"></span>'+
       '<button class="del" id="s_del">delete</button>'+
     '</div>'+
@@ -1572,7 +1415,7 @@ document.getElementById('tilepreview').addEventListener('change',function(){
   tileMode=this.checked;
   canvas.style.visibility=tileMode?'hidden':'visible';
   if(tileMode) updateTileBG();
-  else document.getElementById('stage').style.backgroundImage='';
+  else document.getElementById('strataStage').style.backgroundImage='';
 });
 var bgcol=document.getElementById('bgcol'), bgtrans=document.getElementById('bgtrans');
 bgcol.addEventListener('input',function(){ var c=hexToRgb(this.value); state.bg=[c.r,c.g,c.b]; invalidate(); });
@@ -1580,16 +1423,13 @@ bgtrans.addEventListener('change',function(){ state.bga=this.checked?0:1; invali
 function syncBgUI(){ bgcol.value=rgbToHex(state.bg[0],state.bg[1],state.bg[2]); bgtrans.checked=state.bga<0.5; }
 function updateTileBG(){
   if(!tileMode) return;
-  var st=document.getElementById('stage');
+  var st=document.getElementById('strataStage');
   st.style.backgroundImage='url('+canvas.toDataURL()+')';
   st.style.backgroundSize='50% 50%';
   st.style.backgroundRepeat='repeat';
   st.style.backgroundPosition='center';
 }
 
-var presetSel=document.getElementById('preset');
-Object.keys(PRESETS).forEach(function(k){ var o=document.createElement('option'); o.value=k; o.textContent=k; presetSel.appendChild(o); });
-presetSel.addEventListener('change',function(){ if(this.value) loadPreset(this.value); });
 function loadPreset(name){
   var p=PRESETS[name]; if(!p) return;
   state.seamless=p.seamless!==false; seamlessEl.checked=state.seamless;
@@ -1601,7 +1441,7 @@ function loadPreset(name){
 }
 
 document.getElementById('rndLayer').onclick=function(){ if(selected){ randomizeLayer(selected); invalidate({grad:true}); renderInspector(); renderLayers(); } };
-document.getElementById('rndAll').onclick=function(){ state.layers.forEach(randomizeLayer); invalidate({grad:true}); renderInspector(); renderLayers(); };
+function randomizeAll(){ state.layers.forEach(randomizeLayer); invalidate({grad:true}); renderInspector(); renderLayers(); }
 function rnd(a,b){ return a+Math.random()*(b-a); }
 function randomizeLayer(L){
   L.scale=Math.round(rnd(2,state.seamless?40:60));
@@ -1626,7 +1466,7 @@ mapModeEl.addEventListener('change',function(){
   document.getElementById('roughGrp').style.display=(state.outMode===3)?'':'none';
   invalidate(); updateNote(); updateTileBG();
 });
-document.getElementById('normStr').addEventListener('input',function(){ state.normalStr=parseFloat(this.value); invalidate(); updateTileBG(); });
+document.getElementById('normStr').addEventListener('input',function(){ state.normalStr=parseFloat(this.value); document.getElementById('normStrV').textContent=state.normalStr.toFixed(1); invalidate(); updateTileBG(); });
 document.getElementById('roughInv').addEventListener('change',function(){ state.roughInv=this.checked; invalidate(); updateTileBG(); });
 
 function downloadBlob(blob,name){
@@ -1634,10 +1474,9 @@ function downloadBlob(blob,name){
   a.download=name; a.click();
   setTimeout(function(){URL.revokeObjectURL(a.href);},4000);
 }
-document.getElementById('export').onclick=function(){
-  var R=+document.getElementById('expRes').value;
+function exportPNG(R){
   var ow=canvas.width, oh=canvas.height, was=tileMode;
-  if(tileMode){ tileMode=false; canvas.style.visibility='visible'; document.getElementById('stage').style.backgroundImage=''; }
+  if(tileMode){ tileMode=false; canvas.style.visibility='visible'; document.getElementById('strataStage').style.backgroundImage=''; }
   canvas.width=R; canvas.height=R;
   buildProgram(state.outMode); if(gradDirty) uploadGradients();
   drawTo(R,R,null);
@@ -1645,15 +1484,16 @@ document.getElementById('export').onclick=function(){
     downloadBlob(blob,'strata_'+MAP_NAMES[state.outMode]+'_'+R+'.png');
     canvas.width=ow; canvas.height=oh; tileMode=was; programDirty=true; sizePreview(); render();
     if(was){ tileMode=true; canvas.style.visibility='hidden'; updateTileBG(); }
+    kit.toast('Exported '+R+' × '+R+' '+MAP_NAMES[state.outMode]+' map');
   },'image/png');
-};
-document.getElementById('exportSet').onclick=function(){
-  var R=+document.getElementById('expRes').value;
+}
+function exportSet(R){
   var ow=canvas.width, oh=canvas.height, was=tileMode;
-  if(tileMode){ tileMode=false; canvas.style.visibility='visible'; document.getElementById('stage').style.backgroundImage=''; }
+  if(tileMode){ tileMode=false; canvas.style.visibility='visible'; document.getElementById('strataStage').style.backgroundImage=''; }
   canvas.width=R; canvas.height=R;
   if(gradDirty) uploadGradients();
   var modes=[0,1,2,3,4], idx=0;
+  kit.toast('Exporting 5 maps at '+R+' × '+R+'…');
   (function next(){
     if(idx>=modes.length){
       canvas.width=ow; canvas.height=oh; tileMode=was; programDirty=true; sizePreview(); render();
@@ -1668,30 +1508,36 @@ document.getElementById('exportSet').onclick=function(){
       setTimeout(next,250); // stagger downloads so the browser accepts them
     },'image/png');
   })();
-};
-document.getElementById('save').onclick=function(){
-  var data=JSON.stringify({v:1,seamless:state.seamless,bg:state.bg,bga:state.bga,layers:state.layers},null,0);
-  var blob=new Blob([data],{type:'application/json'});
-  var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='strata.json'; a.click();
-  setTimeout(function(){URL.revokeObjectURL(a.href);},4000);
-};
-document.getElementById('load').onclick=function(){ document.getElementById('loadFile').click(); };
-document.getElementById('loadFile').addEventListener('change',function(e){
-  var f=e.target.files[0]; if(!f)return;
-  var rd=new FileReader();
-  rd.onload=function(){
-    try{
-      var d=JSON.parse(rd.result);
-      state.seamless=d.seamless!==false; seamlessEl.checked=state.seamless;
-      state.bg=d.bg||[10,11,14]; state.bga=d.bga!=null?d.bga:1;
-      state.layers=(d.layers||[]).map(function(l){return makeLayer(l);});
-      selected=state.layers[state.layers.length-1]||null; selStop=0;
-      syncBgUI();
-      invalidate({program:true,grad:true}); renderLayers(); renderInspector(); updateNote();
-    }catch(err){ alert('That file could not be read as a Strata document.'); }
-  };
-  rd.readAsText(f); this.value='';
-});
+}
+/* the whole document: Undo / Redo and kit presets (.json) cover it */
+function getDoc(){
+  return {v:1,seamless:state.seamless,bg:state.bg,bga:state.bga,outMode:state.outMode,normalStr:state.normalStr,roughInv:state.roughInv,
+    layers:state.layers,sel:state.layers.indexOf(selected)};
+}
+function setDoc(d){
+  restoring=true;
+  state.seamless=d.seamless!==false;
+  state.bg=d.bg?d.bg.slice():[10,11,14]; state.bga=d.bga!=null?d.bga:1;
+  if(d.outMode!=null) state.outMode=+d.outMode;
+  if(d.normalStr!=null) state.normalStr=+d.normalStr;
+  if(d.roughInv!=null) state.roughInv=!!d.roughInv;
+  var maxId=LID;
+  state.layers=(d.layers||[]).map(function(l){ var L=makeLayer(l); if(l.id){ L.id=l.id; maxId=Math.max(maxId,l.id); } return L; });
+  LID=maxId;
+  selected=state.layers[d.sel!=null&&d.sel>=0?d.sel:state.layers.length-1]||null; selStop=0;
+  syncGlobalsUI();
+  invalidate({program:true,grad:true}); renderLayers(); renderInspector(); updateNote();
+  setTimeout(function(){ restoring=false; },700);
+}
+function syncGlobalsUI(){
+  seamlessEl.checked=state.seamless; syncBgUI();
+  mapModeEl.value=String(state.outMode);
+  document.getElementById('normStr').value=state.normalStr;
+  document.getElementById('normStrV').textContent=state.normalStr.toFixed(1);
+  document.getElementById('roughInv').checked=state.roughInv;
+  document.getElementById('normGrp').style.display=(state.outMode===2)?'':'none';
+  document.getElementById('roughGrp').style.display=(state.outMode===3)?'':'none';
+}
 
 /* ---- stage note ---- */
 function updateNote(){
@@ -1701,44 +1547,9 @@ function updateNote(){
 }
 
 /* ---- resize + tile bg refresh ---- */
-window.addEventListener('resize',function(){ sizePreview(); render(); updateTileBG(); });
+if(window.ResizeObserver) new ResizeObserver(function(){ sizePreview(); render(); updateTileBG(); }).observe(document.getElementById('strataStage'));
+else window.addEventListener('resize',function(){ sizePreview(); render(); updateTileBG(); });
 
-/* ---- phone tabs: Layers / Layer / Texture under the docked preview ---- */
-(function phoneTabs(){
-  var mq=matchMedia('(max-width:760px), (max-height:500px) and (orientation:landscape)');
-  var main=document.querySelector('main'), header=document.querySelector('header');
-  var hdrPane=document.createElement('div'); hdrPane.id='hdrPane'; main.appendChild(hdrPane);
-  var bar=document.createElement('nav'); bar.id='tabbar'; bar.setAttribute('role','tablist');
-  main.insertBefore(bar, main.querySelector('.col.right'));
-  var TABS=[['layers','Layers'],['layer','Layer'],['texture','Texture']], btns={};
-  TABS.forEach(function(t){
-    var b=document.createElement('button'); b.type='button'; b.className='tab'; b.textContent=t[1]; b.setAttribute('role','tab');
-    b.addEventListener('click',function(){ select(t[0]); }); bar.appendChild(b); btns[t[0]]=b;
-  });
-  var cur='layer';
-  try{ var v=localStorage.getItem('strata.tab'); if(btns[v]) cur=v; }catch(e){}
-  function select(id){
-    cur=id; main.dataset.tab=id;
-    for(var k in btns){ btns[k].classList.toggle('sel',k===id); btns[k].setAttribute('aria-selected',k===id?'true':'false'); }
-    try{ localStorage.setItem('strata.tab',id); }catch(e){}
-  }
-  // header controls (everything but the brand) move into the Texture tab on phones
-  var hdrKids=[].slice.call(header.children).filter(function(c){ return !c.classList.contains('brand'); });
-  function apply(){
-    document.body.classList.toggle('tabbed',mq.matches);
-    hdrKids.forEach(function(c){ (mq.matches?hdrPane:header).appendChild(c); });
-    select(cur);
-    requestAnimationFrame(function(){ sizePreview(); render(); updateTileBG(); });
-  }
-  if(mq.addEventListener) mq.addEventListener('change',apply); else mq.addListener(apply);
-  apply();
-  // picking a layer in the Layers tab opens it in the Layer tab
-  document.getElementById('layers').addEventListener('click',function(e){
-    if(!document.body.classList.contains('tabbed')) return;
-    if(e.target.closest('button,input,select,.handle')) return;
-    if(e.target.closest('.layer, .lrow, [data-i]')) select('layer');
-  });
-})();
 var _origRender=render;
 render=function(){ _origRender(); updateTileBG(); };
 
@@ -1748,19 +1559,20 @@ renderInspector=function(){ _renderInspector(); if(selected) initGradBarClick();
 
 /* ======================= BOOT ======================= */
 loadPreset('Rust & corrosion');
-presetSel.value='Rust & corrosion';
 updateNote();
 render();
+kit.resetHistory();
 
 // shared image shelf (snicker02.github.io/shared/bridge.js): sends the preview tile
+window.strata={kit:kit, state:state};
 if(window.SnickerShelf){
-  window.SnickerShelf.mount({
+  shelfApi=window.SnickerShelf.mount({
     app:'Strata',
-    button:document.getElementById('shelfBtn'),
+    button:null,
     getImage:function(){ render(); return new Promise(function(res,rej){ canvas.toBlob(function(b){ b?res(b):rej(new Error('encode failed')); },'image/png'); }); },
     getMeta:function(){ return { name:'strata_'+MAP_NAMES[state.outMode]+'_'+canvas.width+'.png' }; }
   });
-} else document.getElementById('shelfBtn').hidden=true;
+}
 })();
 </script>
 </body>
