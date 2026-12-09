@@ -782,7 +782,7 @@
 /* ============================ APPLICATION ============================ */
 (function(){
 'use strict';
-var VERSION='2.0.0';
+var VERSION='2.0.1';
 var E = window.ENGINE;
 
 /* ---- WebGL bootstrap ---- */
@@ -1100,9 +1100,9 @@ var kit=window.SnickerKit.create({
     random:function(){ randomizeAll(); },
     shelf:window.SnickerShelf ? function(){ if(shelfApi) shelfApi.toggle(); } : null
   },
-  export:{ square:[512,1024,2048,4096], formats:['png'],
-    run:function(o){ exportPNG(o.size); },
-    extra:[{label:'Export set: color, height, normal, roughness, AO', run:function(o){ exportSet(o.size); }}] },
+  export:{ square:[512,1024,2048,4096], maxSize:4096, formats:['png'],
+    run:function(o){ exportPNG(o.w); },
+    extra:[{label:'Export set: color, height, normal, roughness, AO', run:function(o){ exportSet(o.w); }}] },
   about:'Layer-based procedural texture lab. Each layer is a generator shaped, colored by its gradient and blended onto the ones below. Seamless tiles, and height / normal / roughness / AO maps.'
 });
 
