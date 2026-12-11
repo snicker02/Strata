@@ -782,7 +782,7 @@
 /* ============================ APPLICATION ============================ */
 (function(){
 'use strict';
-var VERSION='2.0.1';
+var VERSION='2.0.2';
 var E = window.ENGINE;
 
 /* ---- WebGL bootstrap ---- */
@@ -792,12 +792,24 @@ var gl = canvas.getContext('webgl',{preserveDrawingBuffer:true,antialias:false,p
 if(!gl){ document.body.innerHTML='<p style="padding:40px;font-family:monospace">'+
   'WebGL is unavailable in this browser, so the texture engine can\'t run.</p>'; return; }
 
-var quad = gl.createBuffer();
-gl.bindBuffer(gl.ARRAY_BUFFER, quad);
-gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
-
-var program=null, programMode=0, uloc={}, aPos=0;
-var gradTex = gl.createTexture();
+var quad, gradTex, program=null, programMode=0, uloc={}, aPos=0;
+function initGL(){
+  quad = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+  gradTex = gl.createTexture();
+  program = null;
+}
+initGL();
+/* GPU context loss (phones reclaim it when the tab is backgrounded): stop drawing, then rebuild
+   the buffer, gradient texture and program on restore and redraw. The texture stack is untouched. */
+var glLost=false;
+canvas.addEventListener('webglcontextlost', function(e){ e.preventDefault(); glLost=true; });
+canvas.addEventListener('webglcontextrestored', function(){
+  initGL(); programDirty=true; gradDirty=true; glLost=false;
+  if(!frameReq) frameReq=requestAnimationFrame(render);
+  scheduleThumbs();
+});
 
 function compile(type, src){
   var s=gl.createShader(type); gl.shaderSource(s,src); gl.compileShader(s);
@@ -948,6 +960,7 @@ function sizePreview(){
 }
 function render(){
   frameReq=0;
+  if(glLost) return;
   if(programDirty || programMode!==state.outMode){ try{ buildProgram(state.outMode); }catch(err){ console.error(err); return; } }
   if(gradDirty) uploadGradients();
   sizePreview();
@@ -960,6 +973,7 @@ function scheduleThumbs(){
   thumbTimer=setTimeout(renderThumbs, 140);
 }
 function renderThumbs(){
+  if(glLost) return;
   if(state.outMode!==0) return; // per-layer thumbnails are a color aid; skip in map modes
   if(programDirty || programMode!==0){ try{ buildProgram(0); }catch(e){ return; } }
   if(gradDirty) uploadGradients();
